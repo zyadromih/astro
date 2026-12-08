@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>أسترو — الروبوت الذكي اللطيف | Astro AI Robot</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Space+Grotesk:wght@500;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="theme-space">
+  <!-- Full-screen Canvas for Stars, Confetti, Hearts, Matrix Rain, Warp Speed -->
+  <canvas id="fx-canvas"></canvas>
+
+  <!-- Screen Flash / Camera / Disco Overlay -->
+  <div id="screen-overlay" class="screen-overlay"></div>
+
+  <!-- Main App Container -->
+  <div class="app-shell">
+    <!-- Top HUD -->
+    <header class="hud-top">
+      <div class="brand-badge">
+        <span class="pulse-dot" id="status-dot"></span>
+        <span class="brand-name">ASTRO</span>
+        <span class="status-text" id="status-text">جاهز للاستماع</span>
+      </div>
+
+      <div class="hud-actions">
+        <button id="btn-lang" class="hud-btn" title="تبديل لغة الاستماع / Switch Speech Language">
+          🌐 <span id="lang-label">عربي</span>
+        </button>
+        <button id="btn-sound" class="hud-btn" title="كتم / تشغيل الصوت">
+          🔊
+        </button>
+        <button id="btn-commands" class="hud-btn" title="قائمة الأوامر">
+          ✨ الأوامر
+        </button>
+        <button id="btn-settings" class="hud-btn" title="إعدادات الذكاء الاصطناعي">
+          ⚙️ الذكاء
+        </button>
+      </div>
+    </header>
+
+    <!-- Center Robot Stage -->
+    <main class="stage">
+      <!-- Speech Bubble -->
+      <div class="speech-bubble" id="speech-bubble">
+        <div class="bubble-content" id="bubble-text">
+          أهلاً! أنا <strong>أسترو</strong> 🤖✨ نادِني باسمي <strong>"أسترو"</strong> أو قُل <strong>"أسترو ارقص"</strong>!
+        </div>
+        <div class="bubble-tail"></div>
+      </div>
+
+      <!-- Interactive Cute Robot: ASTRO -->
+      <div class="robot-wrapper" id="robot-wrapper" data-mood="idle">
+        <!-- Floating Zzz for Sleep Mode -->
+        <div class="zzz-container" id="zzz-container">
+          <span>Z</span><span>z</span><span>z</span>
+        </div>
+
+        <!-- Antenna -->
+        <div class="robot-antenna" id="robot-antenna" title="اضغط على الهوائي!">
+          <div class="antenna-orb"></div>
+          <div class="antenna-stem"></div>
+        </div>
+
+        <!-- Robot Head -->
+        <div class="robot-head" id="robot-head" title="ربّت على رأس أسترو!">
+          <div class="ear ear-left"></div>
+          <div class="ear ear-right"></div>
+
+          <!-- Visor Screen -->
+          <div class="visor">
+            <div class="visor-glare"></div>
+
+            <!-- Eyes Container -->
+            <div class="eyes-row" id="eyes-row">
+              <div class="eye eye-left">
+                <div class="pupil"></div>
+                <div class="eye-sparkle"></div>
+                <div class="eyelid"></div>
+              </div>
+              <div class="eye eye-right">
+                <div class="pupil"></div>
+                <div class="eye-sparkle"></div>
+                <div class="eyelid"></div>
+              </div>
+            </div>
+
+            <!-- Special Expression Overlays (Hearts, Stars, Dizzy, Sleep) -->
+            <div class="expr-overlay" id="expr-overlay"></div>
+
+            <!-- Blush Cheeks -->
+            <div class="cheeks">
+              <span class="cheek"></span>
+              <span class="cheek"></span>
+            </div>
+
+            <!-- Animated Mouth / Voice Equalizer -->
+            <div class="mouth-box" id="mouth-box">
+              <div class="mouth-smile"></div>
+              <div class="voice-bars">
+                <span></span><span></span><span></span><span></span><span></span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Robot Body & Arms -->
+        <div class="robot-torso-row">
+          <div class="arm arm-left">
+            <div class="hand"></div>
+          </div>
+
+          <div class="robot-body" id="robot-body">
+            <div class="chest-core" id="chest-core">
+              <div class="core-ring"></div>
+              <div class="core-heart">⚡</div>
+            </div>
+          </div>
+
+          <div class="arm arm-right">
+            <div class="hand"></div>
+          </div>
+        </div>
+
+        <!-- Hover Thruster & Shadow -->
+        <div class="thruster-flame" id="thruster-flame"></div>
+        <div class="robot-shadow"></div>
+      </div>
+
+      <!-- Live Transcript Pill -->
+      <div class="transcript-pill" id="transcript-pill">
+        <span class="mic-wave">🎙️</span>
+        <span id="transcript-text">اضغط على المايك وتحدث: "أسترو ..."</span>
+      </div>
+    </main>
+
+    <!-- Bottom Controls Dock -->
+    <footer class="control-dock">
+      <!-- Quick Commands Strip -->
+      <div class="quick-commands" id="quick-commands">
+        <button class="cmd-chip" data-cmd="أسترو">👋 أسترو!</button>
+        <button class="cmd-chip" data-cmd="أسترو ارقص">💃 ارقص</button>
+        <button class="cmd-chip" data-cmd="أسترو وضع الحفلة">🎉 وضع الحفلة</button>
+        <button class="cmd-chip" data-cmd="أسترو أحبك">💖 أحبك</button>
+        <button class="cmd-chip" data-cmd="أسترو إطلاق صاروخ">🚀 صاروخ</button>
+        <button class="cmd-chip" data-cmd="أسترو وضع الهاكر">💻 هاكر</button>
+        <button class="cmd-chip" data-cmd="أسترو نكتة">😂 نكتة</button>
+        <button class="cmd-chip" data-cmd="أسترو سيلفي">📸 سيلفي</button>
+        <button class="cmd-chip" data-cmd="أسترو نام">😴 نام</button>
+        <button class="cmd-chip" data-cmd="أسترو استيقظ">☀️ استيقظ</button>
+        <button class="cmd-chip" data-cmd="أسترو قوس قزح">🌈 قوس قزح</button>
+        <button class="cmd-chip" data-cmd="أسترو كم الساعة">🕒 الساعة</button>
+      </div>
+
+      <!-- Input Row -->
+      <div class="input-bar">
+        <button id="btn-mic" class="mic-btn" title="تحدث مع أسترو">
+          <span class="mic-icon">🎤</span>
+          <span class="mic-ring"></span>
+        </button>
+
+        <form id="text-form" class="text-form">
+          <input
+            type="text"
+            id="text-input"
+            placeholder='اكتب مثلاً: "أسترو ارقص" أو "astro tell me a joke"...'
+            autocomplete="off"
+          />
+          <button type="submit" class="send-btn" title="إرسال">
+            إرسال 🚀
+          </button>
+        </form>
+      </div>
+
+      <!-- Wake-word toggle -->
+      <div class="dock-footer">
+        <label class="wake-toggle">
+          <input type="checkbox" id="wake-word-only" checked />
+          <span>تفعيل الاستجابة عند مناداة الاسم فقط (<strong>أسترو / Astro</strong>)</span>
+        </label>
+        <span class="ai-badge" id="ai-mode-badge">🧠 الذكاء: محلي ذكي</span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Commands Modal -->
+  <div id="modal-commands" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>✨ دليل أوامر أسترو (Astro)</h2>
+        <button class="close-modal" data-close="modal-commands">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-intro">
+          نادِ الروبوت باسمه <strong>"أسترو"</strong> أو <strong>"Astro"</strong> ليستجيب لك، ثم أضف الأمر! (يدعم الصوت والكتابة بالعربية والإنجليزية).
+        </p>
+        <div class="cmd-grid">
+          <div class="cmd-item"><strong>أسترو / Astro</strong><span>يرد عليك بتحية لطيفة ويضيء هوائيه</span></div>
+          <div class="cmd-item"><strong>أسترو ارقص / dance</strong><span>يرقص بحماس مع موسيقى وأضواء ملونة</span></div>
+          <div class="cmd-item"><strong>أسترو وضع الحفلة / party</strong><span>ديسكو، قصاصات ملونة، وتغيير ألوان الشاشة</span></div>
+          <div class="cmd-item"><strong>أسترو أحبك / love</strong><span>عيون قلوب، احمرار خجل، وقلوب متطايرة</span></div>
+          <div class="cmd-item"><strong>أسترو صاروخ / rocket</strong><span>عد تنازلي وإطلاق فضائي بسرعة الضوء!</span></div>
+          <div class="cmd-item"><strong>أسترو هاكر / matrix</strong><span>وضع الماتريكس والأكواد الخضراء المتساقطة</span></div>
+          <div class="cmd-item"><strong>أسترو قوس قزح / rainbow</strong><span>أجواء سحرية وألوان طيف متلألئة</span></div>
+          <div class="cmd-item"><strong>أسترو سيلفي / selfie</strong><span>فلاش كاميرا ووقفة تصوير لطيفة</span></div>
+          <div class="cmd-item"><strong>أسترو دوّر / spin</strong><span>يدور في الهواء ويصاب بدوار مضحك</span></div>
+          <div class="cmd-item"><strong>أسترو نكتة / joke</strong><span>يحكي لك نكتة تقنية أو فضائية مضحكة</span></div>
+          <div class="cmd-item"><strong>أسترو نام / sleep</strong><span>يدخل في وضع النوم الهادئ مع فقاعات Zzz</span></div>
+          <div class="cmd-item"><strong>أسترو استيقظ / wake up</strong><span>يستيقظ بنشاط ويعود للوضع الفضائي</span></div>
+          <div class="cmd-item"><strong>أسترو احسب 5 + 3</strong><span>يحسب العمليات الحسابية فوراً</span></div>
+          <div class="cmd-item"><strong>أسترو غيّر اللون</strong><span>يبدل ثيم الخلفية وألوان الشاشة</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="modal-settings" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>⚙️ إعدادات الذكاء الاصطناعي</h2>
+        <button class="close-modal" data-close="modal-settings">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-intro">
+          يعمل <strong>أسترو</strong> فوراً بذكائه المحلي المدمج. يمكنك إضافة مفتاح <strong>Gemini API</strong> مجاني ليصبح قادراً على الإجابة على أي سؤال في العالم بأسلوبه المرح!
+        </p>
+        <div class="form-group">
+          <label for="api-key-input">مفتاح Gemini API (اختياري — يُحفظ محلياً في متصفحك فقط)</label>
+          <input type="password" id="api-key-input" placeholder="AIzaSy..." />
+        </div>
+        <div class="form-group">
+          <label for="voice-speed">سرعة صوت أسترو</label>
+          <input type="range" id="voice-speed" min="0.8" max="1.4" step="0.05" value="1.05" />
+        </div>
+        <div class="modal-actions">
+          <button id="btn-save-settings" class="primary-btn">حفظ الإعدادات 💾</button>
+          <button id="btn-clear-key" class="secondary-btn">مسح المفتاح 🗑️</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
+
