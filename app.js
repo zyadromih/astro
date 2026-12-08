@@ -24,6 +24,7 @@
   const textForm = document.getElementById('text-form');
   const textInput = document.getElementById('text-input');
   const wakeWordOnlyCheckbox = document.getElementById('wake-word-only');
+  const autoSendVoiceCheckbox = document.getElementById('auto-send-voice');
   const aiModeBadge = document.getElementById('ai-mode-badge');
   const apiKeyInput = document.getElementById('api-key-input');
   const groqModelSelect = document.getElementById('groq-model-select');
@@ -504,6 +505,26 @@
   }
 
   let speakingSafetyTimer = null;
+  let speechUnlocked = false;
+  let cachedVoices = [];
+
+  if ('speechSynthesis' in window) {
+    cachedVoices = window.speechSynthesis.getVoices();
+    window.speechSynthesis.onvoiceschanged = () => {
+      cachedVoices = window.speechSynthesis.getVoices();
+    };
+  }
+
+  function unlockSpeech() {
+    if (speechUnlocked || !('speechSynthesis' in window)) return;
+    speechUnlocked = true;
+    try {
+      const u = new SpeechSynthesisUtterance(' ');
+      u.volume = 0;
+      u.rate = 2;
+      window.speechSynthesis.speak(u);
+    } catch (_) {}
+  }
 
   function clearSpeakingState() {
     clearTimeout(speakingSafetyTimer);
@@ -514,7 +535,6 @@
   function speak(text) {
     if (!soundEnabled || !('speechSynthesis' in window)) return;
     clearSpeakingState();
-    window.speechSynthesis.cancel();
 
     // Strip ALL HTML, markdown, emojis, pictographs & variation selectors so TTS never reads emoji names
     const clean = text
@@ -525,26 +545,43 @@
       .replace(/\s+/g, ' ')
       .trim();
     if (!clean) return;
-    const utter = new SpeechSynthesisUtterance(clean);
-    const isArabic = /[\u0600-\u06FF]/.test(clean);
-    utter.lang = isArabic ? 'ar-SA' : 'en-US';
-    utter.pitch = 1.25;
-    utter.rate = voiceSpeed;
 
-    const voices = window.speechSynthesis.getVoices();
-    const matched = voices.find((v) => v.lang.startsWith(isArabic ? 'ar' : 'en'));
-    if (matched) utter.voice = matched;
+    const startSpeak = () => {
+      const utter = new SpeechSynthesisUtterance(clean);
+      const isArabic = /[\u0600-\u06FF]/.test(clean);
+      utter.lang = isArabic ? 'ar-SA' : 'en-US';
+      utter.pitch = 1.2;
+      utter.rate = voiceSpeed;
 
-    utter.onstart = () => {
-      isAstroSpeaking = true;
-      robotWrapper.classList.add('is-speaking');
-      clearTimeout(speakingSafetyTimer);
-      speakingSafetyTimer = setTimeout(clearSpeakingState, Math.min(12000, Math.max(3000, clean.length * 95)));
+      const voices = cachedVoices.length ? cachedVoices : window.speechSynthesis.getVoices();
+      const langPrefix = isArabic ? 'ar' : 'en';
+      const localMatch = voices.find((v) => v.lang.startsWith(langPrefix) && v.localService);
+      const anyMatch = voices.find((v) => v.lang.startsWith(langPrefix));
+      if (localMatch || anyMatch) utter.voice = localMatch || anyMatch;
+
+      utter.onstart = () => {
+        isAstroSpeaking = true;
+        robotWrapper.classList.add('is-speaking');
+        clearTimeout(speakingSafetyTimer);
+        speakingSafetyTimer = setTimeout(clearSpeakingState, Math.min(12000, Math.max(3000, clean.length * 95)));
+      };
+      utter.onend = clearSpeakingState;
+      utter.onerror = clearSpeakingState;
+
+      try {
+        window.speechSynthesis.resume();
+        window.speechSynthesis.speak(utter);
+      } catch (_) {
+        clearSpeakingState();
+      }
     };
-    utter.onend = clearSpeakingState;
-    utter.onerror = clearSpeakingState;
 
-    window.speechSynthesis.speak(utter);
+    if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+      window.speechSynthesis.cancel();
+      setTimeout(startSpeak, 60);
+    } else {
+      startSpeak();
+    }
   }
 
   function reply(text, mood = null, overlay = '', resetMs = 0) {
@@ -1160,15 +1197,11 @@
   }
 
   /* =====================================================
-     SPEECH RECOGNITION (GROQ WHISPER VAD + WEB SPEECH FALLBACK)
+     SPEECH RECOGNITION (NATIVE BROWSER VOICE -> INPUT BOX)
      ===================================================== */
   const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-  let whisperStream = null;
-  let whisperRecorder = null;
-  let whisperVadFrame = null;
-  let whisperAudioCtx = null;
 
-  function scheduleMicRestart(delayMs = 350) {
+  function scheduleMicRestart(delayMs = 250) {
     clearTimeout(micRestartTimer);
     if (!isListening) return;
     micRestartTimer = setTimeout(() => {
@@ -1176,177 +1209,26 @@
     }, delayMs);
   }
 
-  async function transcribeWithGroq(blob) {
-    if (!blob || blob.size < 2500) return;
-    const key = geminiApiKey.trim();
-    if (!key.startsWith('gsk_')) return;
+  function handleVoiceTranscript(text) {
+    transcriptText.textContent = `✅ "${text}"`;
+    textInput.value = text;
+    textInput.focus();
 
-    const ext = blob.type.includes('mp4') ? 'mp4' : blob.type.includes('ogg') ? 'ogg' : 'webm';
-    const form = new FormData();
-    form.append('file', blob, `voice.${ext}`);
-    form.append('model', 'whisper-large-v3-turbo');
-    form.append('language', speechLang === 'ar-SA' ? 'ar' : 'en');
-    form.append('prompt', 'أسترو، Astro، مرحباً أسترو');
-
-    try {
-      transcriptText.textContent = '⏳ جاري فهم صوتك...';
-      const res = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
-        method: 'POST',
-        headers: { 'Authorization': `Bearer ${key}` },
-        body: form
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-      const text = (data?.text || '').trim();
-
-      // Ignore empty or common Whisper silence hallucinations
-      const hallucinations = /^(?:\.+|شكراً للمشاهدة|اشتركوا في القناة|thanks for watching|thank you\.?)$/i;
-      if (!text || text.length < 2 || hallucinations.test(text)) {
-        if (isListening) transcriptText.textContent = 'تحدث الآن: "أسترو ..."';
-        return;
-      }
-
-      transcriptText.textContent = `✅ "${text}"`;
-      processInput(text);
-    } catch (err) {
-      console.warn('Whisper error:', err.message);
-      if (isListening) transcriptText.textContent = 'تحدث الآن: "أسترو ..."';
+    if (autoSendVoiceCheckbox && autoSendVoiceCheckbox.checked) {
+      setTimeout(() => {
+        textInput.value = '';
+        processInput(text);
+      }, 150);
+    } else {
+      sfx.boop();
+      transcriptText.textContent = '✏️ تم تحويل صوتك لنص في المربع — اضغط إرسال أو عدّله!';
     }
-  }
-
-  async function startWhisperListening() {
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
-      return startWebSpeechListening();
-    }
-
-    ensureAudio();
-    clearSpeakingState();
-
-    try {
-      whisperStream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
-      });
-    } catch (err) {
-      isListening = false;
-      btnMic.classList.remove('active');
-      statusDot.classList.remove('listening');
-      statusText.textContent = 'تعذر فتح المايك';
-      if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
-        reply('يرجى السماح بصلاحية الميكروفون من المتصفح ليسمعك أسترو!', 'idle');
-      } else {
-        reply('لم يتم العثور على ميكروفون متصل بجهازك!', 'idle');
-      }
-      return;
-    }
-
-    isListening = true;
-    btnMic.classList.add('active');
-    statusDot.classList.add('listening');
-    statusText.textContent = 'يستمع (Whisper HD)...';
-    transcriptText.textContent = 'تحدث الآن: "أسترو ..."';
-
-    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-    whisperAudioCtx = new AudioContextClass();
-    const source = whisperAudioCtx.createMediaStreamSource(whisperStream);
-    const analyser = whisperAudioCtx.createAnalyser();
-    analyser.fftSize = 512;
-    source.connect(analyser);
-    const dataArray = new Uint8Array(analyser.fftSize);
-
-    let chunks = [];
-    let heardSpeech = false;
-    let silenceStart = 0;
-    let recordStart = Date.now();
-    let sending = false;
-
-    const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
-      ? 'audio/webm;codecs=opus'
-      : MediaRecorder.isTypeSupported('audio/webm')
-        ? 'audio/webm'
-        : '';
-
-    function spawnRecorder() {
-      if (!isListening || !whisperStream) return;
-      chunks = [];
-      heardSpeech = false;
-      silenceStart = 0;
-      recordStart = Date.now();
-
-      whisperRecorder = mimeType
-        ? new MediaRecorder(whisperStream, { mimeType })
-        : new MediaRecorder(whisperStream);
-
-      whisperRecorder.ondataavailable = (e) => {
-        if (e.data && e.data.size > 0) chunks.push(e.data);
-      };
-
-      whisperRecorder.onstop = () => {
-        const wasSpeech = heardSpeech;
-        const blob = chunks.length ? new Blob(chunks, { type: whisperRecorder?.mimeType || 'audio/webm' }) : null;
-        chunks = [];
-        if (isListening) spawnRecorder();
-        if (wasSpeech && blob && !sending) {
-          sending = true;
-          transcribeWithGroq(blob).finally(() => {
-            sending = false;
-          });
-        }
-      };
-
-      whisperRecorder.start(250);
-    }
-
-    spawnRecorder();
-
-    function monitorVolume() {
-      if (!isListening) return;
-      analyser.getByteTimeDomainData(dataArray);
-      let sum = 0;
-      for (let i = 0; i < dataArray.length; i++) {
-        const v = (dataArray[i] - 128) / 128;
-        sum += v * v;
-      }
-      const rms = Math.sqrt(sum / dataArray.length);
-      const now = Date.now();
-
-      if (!isAstroSpeaking && rms > 0.022) {
-        if (!heardSpeech) {
-          heardSpeech = true;
-          transcriptText.textContent = '🎙️ أسمعك الآن...';
-        }
-        silenceStart = 0;
-      } else if (heardSpeech) {
-        if (!silenceStart) silenceStart = now;
-        // User finished speaking (1.05s silence) or clip reached 10s
-        if (now - silenceStart > 1050 || now - recordStart > 10000) {
-          if (whisperRecorder && whisperRecorder.state === 'recording') {
-            whisperRecorder.stop();
-          }
-        }
-      } else if (now - recordStart > 4500) {
-        // Reset silent buffer periodically
-        if (whisperRecorder && whisperRecorder.state === 'recording') {
-          whisperRecorder.stop();
-        }
-      }
-
-      whisperVadFrame = requestAnimationFrame(monitorVolume);
-    }
-
-    whisperVadFrame = requestAnimationFrame(monitorVolume);
   }
 
   function startListening() {
-    if (geminiApiKey.trim().startsWith('gsk_') && navigator.mediaDevices && window.MediaRecorder) {
-      startWhisperListening();
-      return;
-    }
-    startWebSpeechListening();
-  }
-
-  function startWebSpeechListening() {
     if (!SpeechRecognition) {
-      reply('متصفحك لا يدعم التعرف على الصوت، يمكنك الكتابة في المربع بالأسفل أو استخدام أزرار الأوامر!', 'idle');
+      transcriptText.textContent = '❌ هذا المتصفح لا يدعم ميزة الميكروفون (استخدم Chrome أو Edge)';
+      reply('متصفحك لا يدعم التعرف على الصوت، جرب متصفح Chrome أو Edge أو اكتب في المربع بالأسفل!', 'idle');
       return;
     }
 
@@ -1375,14 +1257,19 @@
     isListening = true;
     recognition = new SpeechRecognition();
     recognition.lang = speechLang;
-    recognition.continuous = true;
+    recognition.continuous = false;
     recognition.interimResults = true;
+    recognition.maxAlternatives = 1;
 
     recognition.onstart = () => {
       btnMic.classList.add('active');
       statusDot.classList.add('listening');
       statusText.textContent = 'يستمع الآن...';
-      transcriptText.textContent = 'تحدث الآن: "أسترو ..."';
+      transcriptText.textContent = '🎙️ المايك مفتوح — تحدث الآن: "أسترو ..."';
+    };
+
+    recognition.onspeechstart = () => {
+      transcriptText.textContent = '🎙️ أسمع صوتك الآن...';
     };
 
     recognition.onresult = (event) => {
@@ -1394,16 +1281,12 @@
         else interim += res[0].transcript;
       }
 
-      const combined = (finalStr || interim).trim();
-      const calledAstro = /(أسترو|استرو|آسترو|أسطرو|astro)/i.test(combined);
-      if (isAstroSpeaking && !calledAstro) return;
-
       if (interim) {
         transcriptText.textContent = `🎙️ ${interim}`;
+        textInput.value = interim;
       }
       if (finalStr.trim()) {
-        transcriptText.textContent = `✅ "${finalStr.trim()}"`;
-        processInput(finalStr.trim());
+        handleVoiceTranscript(finalStr.trim());
       }
     };
 
@@ -1414,6 +1297,7 @@
         btnMic.classList.remove('active');
         statusDot.classList.remove('listening');
         statusText.textContent = 'الميكروفون مرفوض';
+        transcriptText.textContent = '❌ يرجى السماح بصلاحية الميكروفون من شريط العنوان';
         reply('يرجى السماح بصلاحية الميكروفون من المتصفح ليسمعك أسترو!', 'idle');
       } else if (event.error === 'audio-capture') {
         isListening = false;
@@ -1421,17 +1305,23 @@
         btnMic.classList.remove('active');
         statusDot.classList.remove('listening');
         statusText.textContent = 'لا يوجد ميكروفون';
+        transcriptText.textContent = '❌ لم يتم العثور على ميكروفون متصل';
         reply('لم يتم العثور على ميكروفون متصل بجهازك!', 'idle');
+      } else if (event.error === 'language-not-supported') {
+        speechLang = 'ar-EG';
+        transcriptText.textContent = '🔄 تبديل لهجة الاستماع للعربية...';
       } else if (event.error === 'network') {
-        transcriptText.textContent = '⚠️ تعذر اتصال خدمة الصوت بالإنترنت، جاري إعادة المحاولة...';
+        transcriptText.textContent = '⚠️ تعذر اتصال خدمة الصوت بالإنترنت (تأكد من Chrome/Edge)';
         statusText.textContent = 'إعادة اتصال بالمايك...';
+      } else if (event.error !== 'no-speech' && event.error !== 'aborted') {
+        transcriptText.textContent = `⚠️ تنبيه المايك: ${event.error}`;
       }
     };
 
     recognition.onend = () => {
       recognition = null;
       if (isListening) {
-        scheduleMicRestart(350);
+        scheduleMicRestart(200);
       } else {
         btnMic.classList.remove('active');
         statusDot.classList.remove('listening');
@@ -1441,33 +1331,16 @@
 
     try {
       recognition.start();
-    } catch (_) {
+    } catch (err) {
       recognition = null;
-      scheduleMicRestart(450);
+      transcriptText.textContent = `⚠️ تعذر تشغيل المايك (${err.message})`;
+      scheduleMicRestart(400);
     }
   }
 
   function stopListening() {
     isListening = false;
     clearTimeout(micRestartTimer);
-
-    if (whisperVadFrame) {
-      cancelAnimationFrame(whisperVadFrame);
-      whisperVadFrame = null;
-    }
-    if (whisperRecorder && whisperRecorder.state === 'recording') {
-      try { whisperRecorder.stop(); } catch (_) {}
-    }
-    whisperRecorder = null;
-    if (whisperStream) {
-      whisperStream.getTracks().forEach((t) => t.stop());
-      whisperStream = null;
-    }
-    if (whisperAudioCtx) {
-      try { whisperAudioCtx.close(); } catch (_) {}
-      whisperAudioCtx = null;
-    }
-
     if (recognition) {
       recognition.onend = null;
       recognition.onerror = null;
@@ -1482,8 +1355,12 @@
   }
 
   btnMic.addEventListener('click', () => {
-    if (isListening) stopListening();
-    else startListening();
+    if (isListening) {
+      unlockSpeech();
+      stopListening();
+    } else {
+      startListening();
+    }
   });
 
   /* =====================================================
@@ -1520,6 +1397,7 @@
   // Text form submit
   textForm.addEventListener('submit', (e) => {
     e.preventDefault();
+    unlockSpeech();
     const val = textInput.value.trim();
     if (!val) return;
     transcriptText.textContent = `⌨️ "${val}"`;
@@ -1548,6 +1426,7 @@
   // Quick command chips inside dropdown
   document.querySelectorAll('.cmd-chip').forEach((chip) => {
     chip.addEventListener('click', () => {
+      unlockSpeech();
       const cmd = chip.getAttribute('data-cmd');
       reactionsMenu.classList.add('hidden');
       btnReactionsToggle.classList.remove('open');
