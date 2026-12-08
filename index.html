@@ -76,6 +76,7 @@
           <!-- Visor Screen -->
           <div class="visor">
             <div class="visor-glare"></div>
+            <div class="visor-scanner"></div>
 
             <!-- Eyes Container -->
             <div class="eyes-row" id="eyes-row">
@@ -142,20 +143,75 @@
 
     <!-- Bottom Controls Dock -->
     <footer class="control-dock">
-      <!-- Quick Commands Strip -->
-      <div class="quick-commands" id="quick-commands">
-        <button class="cmd-chip" data-cmd="أسترو">👋 أسترو!</button>
-        <button class="cmd-chip" data-cmd="أسترو ارقص">💃 ارقص</button>
-        <button class="cmd-chip" data-cmd="أسترو وضع الحفلة">🎉 وضع الحفلة</button>
-        <button class="cmd-chip" data-cmd="أسترو أحبك">💖 أحبك</button>
-        <button class="cmd-chip" data-cmd="أسترو إطلاق صاروخ">🚀 صاروخ</button>
-        <button class="cmd-chip" data-cmd="أسترو وضع الهاكر">💻 هاكر</button>
-        <button class="cmd-chip" data-cmd="أسترو نكتة">😂 نكتة</button>
-        <button class="cmd-chip" data-cmd="أسترو سيلفي">📸 سيلفي</button>
-        <button class="cmd-chip" data-cmd="أسترو نام">😴 نام</button>
-        <button class="cmd-chip" data-cmd="أسترو استيقظ">☀️ استيقظ</button>
-        <button class="cmd-chip" data-cmd="أسترو قوس قزح">🌈 قوس قزح</button>
-        <button class="cmd-chip" data-cmd="أسترو كم الساعة">🕒 الساعة</button>
+      <!-- Categorized Reactions Dropdown -->
+      <div class="reactions-dropdown" id="reactions-dropdown">
+        <button type="button" class="dropdown-trigger" id="btn-reactions-toggle">
+          <span>🎭 اختر تفاعلاً أو تعبيراً لأسترو (35+ حركة)</span>
+          <span class="dropdown-arrow">▲</span>
+        </button>
+        <div class="dropdown-menu hidden" id="reactions-menu">
+          <div class="menu-section">
+            <div class="menu-title">💃 الحركات والأنميشن</div>
+            <div class="menu-grid">
+              <button class="cmd-chip" data-cmd="أسترو">👋 نادِ أسترو</button>
+              <button class="cmd-chip" data-cmd="أسترو ارقص">💃 ارقص</button>
+              <button class="cmd-chip" data-cmd="أسترو اقفز">🦘 اقفز</button>
+              <button class="cmd-chip" data-cmd="أسترو دوّر">🌀 دوّر</button>
+              <button class="cmd-chip" data-cmd="أسترو انقلب">🙃 شقلبة</button>
+              <button class="cmd-chip" data-cmd="أسترو إطلاق صاروخ">🚀 صاروخ</button>
+              <button class="cmd-chip" data-cmd="أسترو نينجا">🥷 نينجا</button>
+              <button class="cmd-chip" data-cmd="أسترو اكبر">🦖 عملاق</button>
+              <button class="cmd-chip" data-cmd="أسترو صغر">🐜 قزم</button>
+              <button class="cmd-chip" data-cmd="أسترو افحصني">🔍 فحص سيكان</button>
+            </div>
+          </div>
+
+          <div class="menu-section">
+            <div class="menu-title">🌈 الطقس والأجواء والشاشة</div>
+            <div class="menu-grid">
+              <button class="cmd-chip" data-cmd="أسترو وضع الحفلة">🎉 وضع الحفلة</button>
+              <button class="cmd-chip" data-cmd="أسترو ألعاب نارية">🎆 ألعاب نارية</button>
+              <button class="cmd-chip" data-cmd="أسترو مطر">🌧️ مطر وعاصفة</button>
+              <button class="cmd-chip" data-cmd="أسترو ثلج">❄️ ثلج وشتاء</button>
+              <button class="cmd-chip" data-cmd="أسترو قوس قزح">🌈 قوس قزح</button>
+              <button class="cmd-chip" data-cmd="أسترو وضع الهاكر">💻 وضع الهاكر</button>
+              <button class="cmd-chip" data-cmd="أسترو بالون">🎈 بالونات</button>
+              <button class="cmd-chip" data-cmd="أسترو غنّي">🎵 غنّي موسيقى</button>
+              <button class="cmd-chip" data-cmd="أسترو غيّر اللون">🎨 غيّر اللون</button>
+              <button class="cmd-chip" data-cmd="أسترو استيقظ">☀️ الوضع العادي</button>
+            </div>
+          </div>
+
+          <div class="menu-section">
+            <div class="menu-title">😍 المشاعر والتعبيرات</div>
+            <div class="menu-grid">
+              <button class="cmd-chip" data-cmd="أسترو أحبك">💖 أحبك</button>
+              <button class="cmd-chip" data-cmd="أسترو كول">😎 كول</button>
+              <button class="cmd-chip" data-cmd="أسترو خجول">😳 خجول</button>
+              <button class="cmd-chip" data-cmd="أسترو اغمز">😉 غمزة</button>
+              <button class="cmd-chip" data-cmd="أسترو ليزر">⚡ عيون ليزر</button>
+              <button class="cmd-chip" data-cmd="أسترو غاضب">😡 غاضب</button>
+              <button class="cmd-chip" data-cmd="أسترو شبح">👻 شبح مخيف</button>
+              <button class="cmd-chip" data-cmd="أسترو حزين">😢 حزين</button>
+              <button class="cmd-chip" data-cmd="أسترو سيلفي">📸 سيلفي</button>
+              <button class="cmd-chip" data-cmd="أسترو اشحن البطارية">🔋 شحن 100%</button>
+              <button class="cmd-chip" data-cmd="أسترو نام">😴 نام</button>
+            </div>
+          </div>
+
+          <div class="menu-section">
+            <div class="menu-title">🎲 الألعاب والذكاء</div>
+            <div class="menu-grid">
+              <button class="cmd-chip" data-cmd="أسترو نكتة">😂 نكتة</button>
+              <button class="cmd-chip" data-cmd="أسترو لغز">🧩 لغز</button>
+              <button class="cmd-chip" data-cmd="أسترو معلومة">🌌 معلومة فضائية</button>
+              <button class="cmd-chip" data-cmd="أسترو شجعني">💪 شجّعني</button>
+              <button class="cmd-chip" data-cmd="أسترو ارمِ النرد">🎲 ارمِ النرد</button>
+              <button class="cmd-chip" data-cmd="أسترو حجر ورقة مقص">✊ حجر ورقة مقص</button>
+              <button class="cmd-chip" data-cmd="أسترو كم الساعة">🕒 الساعة</button>
+            </div>
+          </div>
+        </div>
       </div>
 
       <!-- Input Row -->
@@ -184,7 +240,7 @@
           <input type="checkbox" id="wake-word-only" checked />
           <span>تفعيل الاستجابة عند مناداة الاسم فقط (<strong>أسترو / Astro</strong>)</span>
         </label>
-        <span class="ai-badge" id="ai-mode-badge">🧠 الذكاء: محلي ذكي</span>
+        <span class="ai-badge" id="ai-mode-badge">✨ الذكاء: مجاني تلقائي (بدون مفتاح)</span>
       </div>
     </footer>
   </div>
@@ -229,11 +285,22 @@
       </div>
       <div class="modal-body">
         <p class="modal-intro">
-          يعمل <strong>أسترو</strong> فوراً بذكائه المحلي المدمج. يمكنك إضافة مفتاح <strong>Gemini API</strong> مجاني ليصبح قادراً على الإجابة على أي سؤال في العالم بأسلوبه المرح!
+          لأفضل وأسرع ذكاء اصطناعي مجاني <strong>بدون فيزا</strong>، أنشئ مفتاح <strong>Groq</strong> مجاني من
+          <a href="https://console.groq.com/keys" target="_blank" rel="noopener" style="color: var(--accent);">console.groq.com/keys</a>
+          (يبدأ بـ <code>gsk_</code>) والصقه بالأسفل.
         </p>
         <div class="form-group">
-          <label for="api-key-input">مفتاح Gemini API (اختياري — يُحفظ محلياً في متصفحك فقط)</label>
-          <input type="password" id="api-key-input" placeholder="AIzaSy..." />
+          <label for="api-key-input">مفتاح Groq API (أو Gemini API)</label>
+          <input type="password" id="api-key-input" placeholder="gsk_... أو AIzaSy..." />
+        </div>
+        <div class="form-group">
+          <label for="groq-model-select">نموذج Groq المفضل</label>
+          <select id="groq-model-select">
+            <option value="qwen/qwen3.8-27b">Qwen 3.8 27B (الأذكى والأفضل للعربية)</option>
+            <option value="openai/gpt-oss-120b">GPT-OSS 120B (نموذج عملاق)</option>
+            <option value="openai/gpt-oss-20b">GPT-OSS 20B (سريع)</option>
+            <option value="allam-2-7b">ALLaM 2 7B (نموذج عربي فائق السرعة)</option>
+          </select>
         </div>
         <div class="form-group">
           <label for="voice-speed">سرعة صوت أسترو</label>
@@ -247,6 +314,7 @@
     </div>
   </div>
 
+  <script type="module" src="firebase-init.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

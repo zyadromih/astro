@@ -26,6 +26,7 @@
   const wakeWordOnlyCheckbox = document.getElementById('wake-word-only');
   const aiModeBadge = document.getElementById('ai-mode-badge');
   const apiKeyInput = document.getElementById('api-key-input');
+  const groqModelSelect = document.getElementById('groq-model-select');
   const voiceSpeedInput = document.getElementById('voice-speed');
   const btnSaveSettings = document.getElementById('btn-save-settings');
   const btnClearKey = document.getElementById('btn-clear-key');
@@ -35,22 +36,34 @@
   let soundEnabled = true;
   let speechLang = 'ar-SA'; // 'ar-SA' or 'en-US'
   let isListening = false;
+  let isAstroSpeaking = false;
+  let micRestartTimer = null;
   let recognition = null;
-  let geminiApiKey = localStorage.getItem('astro_gemini_key') || '';
+  const DEFAULT_GROQ_KEY = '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';
+  const VALID_GROQ_MODELS = ['qwen/qwen3.8-27b', 'openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'allam-2-7b'];
+  const savedKey = localStorage.getItem('astro_gemini_key') || '';
+  let geminiApiKey = savedKey && !savedKey.startsWith('AQ.') ? savedKey : DEFAULT_GROQ_KEY;
+  const savedModel = localStorage.getItem('astro_groq_model') || '';
+  let groqModel = VALID_GROQ_MODELS.includes(savedModel) ? savedModel : 'qwen/qwen3.8-27b';
   let voiceSpeed = parseFloat(localStorage.getItem('astro_voice_speed') || '1.05');
   let activeTheme = 'theme-space';
   let moodResetTimer = null;
+  const chatHistory = [];
 
   // Initialize settings UI
   apiKeyInput.value = geminiApiKey;
+  if (groqModelSelect) groqModelSelect.value = groqModel;
   voiceSpeedInput.value = voiceSpeed;
   updateAiBadge();
 
   function updateAiBadge() {
-    if (geminiApiKey.trim()) {
+    const k = geminiApiKey.trim();
+    if (k.startsWith('gsk_')) {
+      aiModeBadge.textContent = '⚡ الذكاء: Groq AI متصل';
+    } else if (k) {
       aiModeBadge.textContent = '✨ الذكاء: Gemini AI متصل';
     } else {
-      aiModeBadge.textContent = '🧠 الذكاء: محلي ذكي';
+      aiModeBadge.textContent = '✨ الذكاء: مجاني تلقائي (بدون مفتاح)';
     }
   }
 
@@ -141,6 +154,38 @@
     },
     boop() {
       playTone(340, 0.09, 'sine', 0, 0.1);
+    },
+    thunder() {
+      playTone(110, 0.35, 'sawtooth', 0, 0.12);
+      playTone(75, 0.5, 'triangle', 0.12, 0.15);
+    },
+    laser() {
+      playTone(1200, 0.08, 'sawtooth', 0, 0.1);
+      playTone(650, 0.12, 'sawtooth', 0.06, 0.1);
+      playTone(320, 0.16, 'sawtooth', 0.12, 0.08);
+    },
+    melody() {
+      const song = [523, 587, 659, 784, 659, 784, 1046];
+      song.forEach((f, i) => playTone(f, 0.16, 'triangle', i * 0.15, 0.1));
+    },
+    ghost() {
+      playTone(380, 0.25, 'sine', 0, 0.09);
+      playTone(310, 0.35, 'sine', 0.22, 0.08);
+    },
+    sad() {
+      playTone(392, 0.22, 'sine', 0, 0.08);
+      playTone(349, 0.24, 'sine', 0.22, 0.07);
+      playTone(293, 0.35, 'sine', 0.44, 0.06);
+    },
+    charge() {
+      [330, 440, 554, 659, 880, 1108].forEach((f, i) => playTone(f, 0.1, 'sine', i * 0.07, 0.1));
+    },
+    ninja() {
+      playTone(900, 0.05, 'triangle', 0, 0.08);
+      playTone(220, 0.14, 'sine', 0.05, 0.07);
+    },
+    dice() {
+      [420, 540, 480, 620, 760].forEach((f, i) => playTone(f, 0.06, 'square', i * 0.06, 0.06));
     }
   };
 
@@ -255,6 +300,79 @@
         color: `hsl(${hue}, 95%, 65%)`,
         type: 'sparkle'
       });
+    } else if (fxMode === 'rain') {
+      for (let k = 0; k < 4; k++) {
+        particles.push({
+          x: Math.random() * canvas.width,
+          y: -10,
+          vx: -1.5,
+          vy: 11 + Math.random() * 4,
+          r: 2,
+          alpha: 0.65,
+          life: 90,
+          color: '#93c5fd',
+          type: 'rain'
+        });
+      }
+    } else if (fxMode === 'snow' && Math.random() < 0.5) {
+      particles.push({
+        x: Math.random() * canvas.width,
+        y: -10,
+        vx: (Math.random() - 0.5) * 1.4,
+        vy: 1.5 + Math.random() * 1.8,
+        r: Math.random() * 4 + 2,
+        alpha: 0.9,
+        life: 240,
+        color: '#e0f2fe',
+        type: 'snow'
+      });
+    } else if (fxMode === 'fireworks' && Math.random() < 0.06) {
+      const fx = Math.random() * canvas.width * 0.8 + canvas.width * 0.1;
+      const fy = Math.random() * canvas.height * 0.45 + 40;
+      const colors = ['#f43f5e', '#38bdf8', '#facc15', '#a855f7', '#4ade80'];
+      const col = colors[Math.floor(Math.random() * colors.length)];
+      for (let k = 0; k < 28; k++) {
+        const ang = (Math.PI * 2 * k) / 28;
+        const spd = 2 + Math.random() * 4;
+        particles.push({
+          x: fx, y: fy,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          r: 4, alpha: 1, life: 70, color: col, type: 'sparkle'
+        });
+      }
+    } else if (fxMode === 'balloons' && Math.random() < 0.14) {
+      const emojis = ['🎈', '🎉', '✨'];
+      particles.push({
+        x: Math.random() * canvas.width,
+        y: canvas.height + 24,
+        vx: (Math.random() - 0.5) * 1.2,
+        vy: -(1.8 + Math.random() * 1.8),
+        r: 22, alpha: 0.95, life: 220,
+        emoji: emojis[Math.floor(Math.random() * emojis.length)],
+        type: 'emoji'
+      });
+    } else if (fxMode === 'music' && Math.random() < 0.18) {
+      const notes = ['🎵', '🎶', '🎼'];
+      particles.push({
+        x: canvas.width / 2 + (Math.random() - 0.5) * 260,
+        y: canvas.height / 2,
+        vx: (Math.random() - 0.5) * 2,
+        vy: -(1.6 + Math.random() * 1.5),
+        r: 20, alpha: 0.95, life: 110,
+        emoji: notes[Math.floor(Math.random() * notes.length)],
+        type: 'emoji'
+      });
+    } else if (fxMode === 'tears' && Math.random() < 0.2) {
+      particles.push({
+        x: canvas.width / 2 + (Math.random() > 0.5 ? -36 : 36),
+        y: canvas.height / 2 - 20,
+        vx: (Math.random() - 0.5) * 0.6,
+        vy: 3.5 + Math.random() * 1.5,
+        r: 14, alpha: 0.9, life: 70,
+        emoji: '💧',
+        type: 'emoji'
+      });
     }
 
     for (let i = particles.length - 1; i >= 0; i--) {
@@ -306,6 +424,27 @@
         ctx.font = `${p.r}px serif`;
         ctx.fillText('💖', p.x, p.y);
         ctx.globalAlpha = 1;
+      } else if (p.type === 'emoji') {
+        ctx.globalAlpha = p.alpha;
+        ctx.font = `${p.r}px serif`;
+        ctx.fillText(p.emoji, p.x, p.y);
+        ctx.globalAlpha = 1;
+      } else if (p.type === 'rain') {
+        ctx.strokeStyle = p.color;
+        ctx.globalAlpha = p.alpha;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(p.x - 2, p.y + 12);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      } else if (p.type === 'snow') {
+        ctx.fillStyle = p.color;
+        ctx.globalAlpha = p.alpha;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
       } else {
         ctx.fillStyle = p.color;
         ctx.globalAlpha = p.alpha;
@@ -336,6 +475,7 @@
   function setMood(mood, overlayText = '', autoResetMs = 0) {
     clearTimeout(moodResetTimer);
     robotWrapper.setAttribute('data-mood', mood);
+    robotWrapper.classList.toggle('has-overlay', Boolean(overlayText));
     exprOverlay.textContent = overlayText;
 
     if (mood === 'sleep') {
@@ -349,6 +489,7 @@
       moodResetTimer = setTimeout(() => {
         if (robotWrapper.getAttribute('data-mood') === mood) {
           robotWrapper.setAttribute('data-mood', 'idle');
+          robotWrapper.classList.remove('has-overlay');
           exprOverlay.textContent = '';
         }
       }, autoResetMs);
@@ -362,12 +503,28 @@
     bubble.classList.add('pop');
   }
 
+  let speakingSafetyTimer = null;
+
+  function clearSpeakingState() {
+    clearTimeout(speakingSafetyTimer);
+    isAstroSpeaking = false;
+    robotWrapper.classList.remove('is-speaking');
+  }
+
   function speak(text) {
     if (!soundEnabled || !('speechSynthesis' in window)) return;
+    clearSpeakingState();
     window.speechSynthesis.cancel();
 
-    // Strip emojis & HTML for cleaner speech
-    const clean = text.replace(/<[^>]*>/g, '').replace(/[\u{1F300}-\u{1FAFF}]/gu, '');
+    // Strip ALL HTML, markdown, emojis, pictographs & variation selectors so TTS never reads emoji names
+    const clean = text
+      .replace(/<[^>]*>/g, ' ')
+      .replace(/[\*#_`~]/g, '')
+      .replace(/\p{Extended_Pictographic}/gu, '')
+      .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2300}-\u{23FF}\u{FE00}-\u{FE0F}\u{200D}]/gu, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!clean) return;
     const utter = new SpeechSynthesisUtterance(clean);
     const isArabic = /[\u0600-\u06FF]/.test(clean);
     utter.lang = isArabic ? 'ar-SA' : 'en-US';
@@ -378,9 +535,14 @@
     const matched = voices.find((v) => v.lang.startsWith(isArabic ? 'ar' : 'en'));
     if (matched) utter.voice = matched;
 
-    utter.onstart = () => robotWrapper.classList.add('is-speaking');
-    utter.onend = () => robotWrapper.classList.remove('is-speaking');
-    utter.onerror = () => robotWrapper.classList.remove('is-speaking');
+    utter.onstart = () => {
+      isAstroSpeaking = true;
+      robotWrapper.classList.add('is-speaking');
+      clearTimeout(speakingSafetyTimer);
+      speakingSafetyTimer = setTimeout(clearSpeakingState, Math.min(12000, Math.max(3000, clean.length * 95)));
+    };
+    utter.onend = clearSpeakingState;
+    utter.onerror = clearSpeakingState;
 
     window.speechSynthesis.speak(utter);
   }
@@ -414,19 +576,29 @@
     'لبيك! أسترو في خدمتك دائماً! 💙'
   ];
 
+  function hasWord(text, words) {
+    const escaped = words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+    const re = new RegExp(`(?:^|\\s)(?:${escaped})(?=$|\\s|[!؟،.,])`, 'i');
+    return re.test(text);
+  }
+
   function extractCommand(raw) {
     const text = raw.trim();
     const lower = text.toLowerCase();
 
     // Match Arabic & English variations of "Astro"
-    const wakeRegex = /^(?:يا\s+)?(?:أسترو|استرو|آسترو|astro|hey\s+astro|hi\s+astro)[،,!.\s:]*/i;
-    const hasWake = wakeRegex.test(text) || /\bastro\b/i.test(lower) || /(أسترو|استرو|آسترو)/.test(text);
+    const wakeRegex = /^(?:يا\s+)?(?:أسترو|استرو|آسترو|أسطرو|اسطرو|astro|hey\s+astro|hi\s+astro)[،,!.\s:]*/i;
+    const hasWake = wakeRegex.test(text) || /\bastro\b/i.test(lower) || /(أسترو|استرو|آسترو|أسطرو|اسطرو)/.test(text);
 
     if (wakeWordOnlyCheckbox.checked && !hasWake) {
       return { ignored: true };
     }
 
-    const stripped = text.replace(wakeRegex, '').replace(/\bastro\b/gi, '').replace(/(أسترو|استرو|آسترو)/g, '').trim();
+    const stripped = text
+      .replace(wakeRegex, '')
+      .replace(/\bastro\b/gi, '')
+      .replace(/(أسترو|استرو|آسترو|أسطرو|اسطرو)/g, '')
+      .trim();
     return { ignored: false, onlyName: stripped.length === 0, command: stripped, raw: text };
   }
 
@@ -457,7 +629,7 @@
     const cmd = parsed.command.toLowerCase();
 
     // 1. Dance
-    if (/(ارقص|رقص|رقصة|dance|boogie)/.test(cmd)) {
+    if (hasWord(cmd, ['ارقص', 'رقص', 'رقصة', 'dance', 'boogie'])) {
       screenOverlay.className = 'screen-overlay disco-lights';
       fxMode = 'confetti';
       sfx.party();
@@ -470,7 +642,7 @@
     }
 
     // 2. Party Mode
-    if (/(حفلة|ديسكو|احتفال|party|disco)/.test(cmd)) {
+    if (hasWord(cmd, ['وضع الحفلة', 'حفلة', 'ديسكو', 'احتفال', 'party', 'disco'])) {
       setTheme('theme-party');
       screenOverlay.className = 'screen-overlay disco-lights';
       fxMode = 'confetti';
@@ -481,7 +653,7 @@
     }
 
     // 3. Love / Hearts
-    if (/(أحبك|احبك|حب|قلب|لطيف|love|heart|cute)/.test(cmd)) {
+    if (hasWord(cmd, ['أحبك', 'احبك', 'بحبك', 'قلوب', 'love you', 'i love you', 'heart'])) {
       setTheme('theme-love');
       screenOverlay.className = 'screen-overlay';
       fxMode = 'hearts';
@@ -492,7 +664,7 @@
     }
 
     // 4. Rocket Launch
-    if (/(صاروخ|انطلق|فضاء|سافر|rocket|launch|blast off)/.test(cmd)) {
+    if (hasWord(cmd, ['إطلاق صاروخ', 'اطلاق صاروخ', 'صاروخ', 'انطلق', 'rocket', 'launch', 'blast off'])) {
       setTheme('theme-rocket');
       screenOverlay.className = 'screen-overlay';
       fxMode = 'warp';
@@ -506,7 +678,7 @@
     }
 
     // 5. Matrix / Hacker
-    if (/(هاكر|ماتريكس|برمجة|كود|hacker|matrix|cyber)/.test(cmd)) {
+    if (hasWord(cmd, ['وضع الهاكر', 'هاكر', 'ماتريكس', 'hacker', 'matrix', 'cyber'])) {
       setTheme('theme-matrix');
       screenOverlay.className = 'screen-overlay';
       fxMode = 'matrix';
@@ -516,7 +688,7 @@
     }
 
     // 6. Rainbow / Magic
-    if (/(قوس قزح|سحر|rainbow|magic)/.test(cmd)) {
+    if (hasWord(cmd, ['قوس قزح', 'rainbow', 'magic mode'])) {
       setTheme('theme-rainbow');
       screenOverlay.className = 'screen-overlay';
       fxMode = 'rainbow';
@@ -527,7 +699,7 @@
     }
 
     // 7. Selfie / Flash
-    if (/(سيلفي|صورة|صورني|كاميرا|selfie|photo|picture)/.test(cmd)) {
+    if (hasWord(cmd, ['سيلفي', 'صورني', 'التقط صورة', 'selfie', 'take a photo'])) {
       sfx.selfie();
       screenOverlay.className = 'screen-overlay flash';
       setTimeout(() => {
@@ -538,7 +710,7 @@
     }
 
     // 8. Spin / Dizzy
-    if (/(دور|دوّر|لف|دوران|spin|flip)/.test(cmd)) {
+    if (hasWord(cmd, ['دور', 'دوّر', 'لف', 'دوران', 'spin', 'flip'])) {
       sfx.happy();
       spawnBurst('confetti', 35);
       reply('واااو! الدنيا تدور بي! 😵‍💫🌀', 'spin', '😵 😵', 2200);
@@ -546,7 +718,7 @@
     }
 
     // 9. Sleep
-    if (/(نام|نوم|تصبح على خير|نعسان|sleep|goodnight|nap)/.test(cmd)) {
+    if (hasWord(cmd, ['نام', 'نوم', 'تصبح على خير', 'نعسان', 'sleep', 'goodnight', 'nap'])) {
       setTheme('theme-sleep');
       screenOverlay.className = 'screen-overlay';
       fxMode = 'stars';
@@ -556,7 +728,7 @@
     }
 
     // 10. Wake / Normal / Reset
-    if (/(استيقظ|اصحى|عادي|طبيعي|ارجع|wake|normal|reset)/.test(cmd)) {
+    if (hasWord(cmd, ['استيقظ', 'اصحى', 'عادي', 'طبيعي', 'ارجع', 'wake', 'wake up', 'normal', 'reset'])) {
       setTheme('theme-space');
       screenOverlay.className = 'screen-overlay';
       fxMode = 'stars';
@@ -567,7 +739,7 @@
     }
 
     // 11. Change Theme Color
-    if (/(غير اللون|غيّر اللون|لون|ثيم|theme|color)/.test(cmd)) {
+    if (hasWord(cmd, ['غير اللون', 'غيّر اللون', 'غير الثيم', 'change color', 'change theme'])) {
       const themes = ['theme-space', 'theme-party', 'theme-love', 'theme-matrix', 'theme-rainbow', 'theme-rocket'];
       const next = themes[(themes.indexOf(activeTheme) + 1) % themes.length];
       setTheme(next);
@@ -578,7 +750,7 @@
     }
 
     // 12. Joke
-    if (/(نكتة|اضحكني|مزحة|joke|funny)/.test(cmd)) {
+    if (hasWord(cmd, ['نكتة', 'احكي نكتة', 'قل نكتة', 'اضحكني', 'مزحة', 'joke', 'tell me a joke'])) {
       sfx.happy();
       const isEn = /[a-z]/i.test(cmd) && !/[\u0600-\u06FF]/.test(cmd);
       const list = isEn ? jokesEn : jokesAr;
@@ -588,7 +760,7 @@
     }
 
     // 13. Time
-    if (/(الساعة|الوقت|كم الساعة|time|clock)/.test(cmd)) {
+    if (hasWord(cmd, ['كم الساعة', 'الساعة كم', 'الساعة', 'الوقت', 'what time', 'time'])) {
       sfx.wake();
       const now = new Date();
       const timeStr = now.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
@@ -596,7 +768,207 @@
       return;
     }
 
-    // 14. Simple Math
+    // 14. Jump
+    if (hasWord(cmd, ['اقفز', 'نط', 'قفزة', 'حماس', 'jump', 'hop', 'excited'])) {
+      sfx.happy();
+      spawnBurst('sparkle', 30);
+      reply('هوباااا! أنا أقفز من الفرح والحماس! 🦘✨', 'jump', '🤩 🤩', 2200);
+      return;
+    }
+
+    // 15. Flip
+    if (hasWord(cmd, ['انقلب', 'شقلبة', 'اقلب', 'flip', 'upside down'])) {
+      sfx.happy();
+      reply('واااو! العالم مقلوب رأساً على عقب! 🙃🌀', 'flip', '', 3500);
+      return;
+    }
+
+    // 16. Giant / Tiny
+    if (hasWord(cmd, ['اكبر', 'عملاق', 'تضخم', 'giant', 'big', 'grow'])) {
+      sfx.charge();
+      reply('أصبحت أسترو العملاق! 🦖⚡', 'giant', '', 4000);
+      return;
+    }
+    if (hasWord(cmd, ['صغر', 'قزم', 'صغير', 'tiny', 'small', 'shrink'])) {
+      sfx.boop();
+      reply('أصبحت بحجم الجيب! 🐜✨', 'tiny', '', 4000);
+      return;
+    }
+
+    // 17. Ninja
+    if (hasWord(cmd, ['نينجا', 'اختفي', 'تخفي', 'ninja', 'hide', 'stealth'])) {
+      sfx.ninja();
+      reply('وضع النينجا الخفي... لن تراني الآن! 🥷💨', 'ninja', '', 3500);
+      return;
+    }
+
+    // 18. Scan
+    if (hasWord(cmd, ['افحصني', 'فحص', 'مسح', 'سكان', 'فحص سكان', 'scan'])) {
+      sfx.matrix();
+      reply('جاري مسحك بالليزر... النتيجة: إنسان رائع 100%! 🔍✨', 'scan', '', 3500);
+      return;
+    }
+
+    // 19. Rain & Storm
+    if (hasWord(cmd, ['مطر', 'عاصفة', 'برق', 'رعد', 'rain', 'storm'])) {
+      setTheme('theme-rain');
+      fxMode = 'rain';
+      sfx.thunder();
+      screenOverlay.className = 'screen-overlay flash';
+      setTimeout(() => { screenOverlay.className = 'screen-overlay'; }, 120);
+      reply('أجواء ممطرة رائعة! 🌧️⚡ خذ مظلتك!', 'awake', '', 3000);
+      return;
+    }
+
+    // 20. Snow & Winter
+    if (hasWord(cmd, ['ثلج', 'برد', 'شتاء', 'snow', 'winter'])) {
+      setTheme('theme-snow');
+      fxMode = 'snow';
+      sfx.wake();
+      reply('بررر! الثلج يتساقط في كل مكان! ❄️⛄', 'awake', '', 3000);
+      return;
+    }
+
+    // 21. Fireworks
+    if (hasWord(cmd, ['ألعاب نارية', 'العاب نارية', 'مفرقعات', 'fireworks'])) {
+      setTheme('theme-party');
+      fxMode = 'fireworks';
+      sfx.party();
+      reply('ألعاب نارية مذهلة في السماء! 🎆🎇', 'party', '🤩 🤩', 5500);
+      return;
+    }
+
+    // 22. Balloons
+    if (hasWord(cmd, ['بالون', 'بالونات', 'طير', 'balloon', 'balloons'])) {
+      fxMode = 'balloons';
+      sfx.happy();
+      reply('أحلق مع البالونات الملونة! 🎈✨', 'balloon', '', 4500);
+      return;
+    }
+
+    // 23. Sing / Music
+    if (hasWord(cmd, ['غنّي', 'غني', 'اغنية', 'أغنية', 'موسيقى', 'اعزف', 'sing', 'music'])) {
+      fxMode = 'music';
+      sfx.melody();
+      reply('لا لا لا... استمع إلى لحني الفضائي! 🎵🎶', 'music', '🥳 🎶', 4000);
+      return;
+    }
+
+    // 24. Cool / Sunglasses
+    if (hasWord(cmd, ['كول', 'نظارة', 'رهيب', 'فخم', 'cool', 'sunglasses'])) {
+      setTheme('theme-cool');
+      sfx.happy();
+      reply('أسترو في قمة الأناقة! 😎✨', 'cool', '😎 😎', 4500);
+      return;
+    }
+
+    // 25. Shy / Blush
+    if (hasWord(cmd, ['خجول', 'اخجل', 'تغزل', 'خجل', 'shy', 'blush'])) {
+      sfx.love();
+      reply('أوه... هذا محرج جداً! 😳💗', 'blush', '😳 😳', 3500);
+      return;
+    }
+
+    // 26. Wink
+    if (hasWord(cmd, ['اغمز', 'غمزة', 'wink'])) {
+      sfx.wake();
+      reply('غمزة سريعة لك وحدك! 😉✨', 'selfie', '😉 ✨', 2500);
+      return;
+    }
+
+    // 27. Laser Eyes
+    if (hasWord(cmd, ['ليزر', 'عيون ليزر', 'سوبرمان', 'laser'])) {
+      sfx.laser();
+      reply('تفعيل عيون الليزر الفضائية! ⚡🔴', 'laser', '', 3000);
+      return;
+    }
+
+    // 28. Angry
+    if (hasWord(cmd, ['غاضب', 'عصبي', 'غضب', 'angry', 'mad'])) {
+      setTheme('theme-angry');
+      sfx.thunder();
+      reply('غررر! لا تغضب أسترو... أمزح فقط! 😡🔥', 'angry', '', 3500);
+      return;
+    }
+
+    // 29. Ghost / Scared
+    if (hasWord(cmd, ['شبح', 'خائف', 'مرعب', 'بو', 'ghost', 'boo', 'scared'])) {
+      setTheme('theme-ghost');
+      sfx.ghost();
+      reply('بوووو! هل أخفتك؟ 👻😱', 'ghost', '😱 😱', 3500);
+      return;
+    }
+
+    // 30. Sad / Cry
+    if (hasWord(cmd, ['حزين', 'ابكي', 'زعلان', 'بكاء', 'sad', 'cry'])) {
+      fxMode = 'tears';
+      sfx.sad();
+      reply('أوووه... أحتاج إلى عناق لطيف! 😢💧', 'sad', '😢 😢', 4000);
+      return;
+    }
+
+    // 31. Charge Battery
+    if (hasWord(cmd, ['اشحن البطارية', 'اشحن', 'بطارية', 'طاقة', 'charge', 'battery'])) {
+      sfx.charge();
+      spawnBurst('sparkle', 35);
+      reply('تم شحن البطارية بنسبة 100%! طاقة قصوى! 🔋⚡', 'charge', '🤩 ⚡', 3000);
+      return;
+    }
+
+    // 32. Riddle
+    if (hasWord(cmd, ['لغز', 'فزورة', 'حزورة', 'riddle'])) {
+      const riddles = [
+        'ما هو الشيء الذي يمشي بلا أرجل ولا يدخل إلا بالأذن؟ الجواب: الصوت!',
+        'ما هو الشيء الذي كلما زاد نقص؟ الجواب: العمر!',
+        'له أسنان ولا يعض، ما هو؟ الجواب: المشط!'
+      ];
+      sfx.happy();
+      reply(riddles[Math.floor(Math.random() * riddles.length)], 'awake', '', 3500);
+      return;
+    }
+
+    // 33. Space/Science Fact
+    if (hasWord(cmd, ['معلومة', 'معلومة فضائية', 'حقيقة', 'fact'])) {
+      const facts = [
+        'هل تعلم أن اليوم على كوكب الزهرة أطول من سنته الكاملة!',
+        'هل تعلم أن هناك نجوماً في الكون أكثر من حبات الرمل على جميع شواطئ الأرض!',
+        'هل تعلم أن بدلة رائد الفضاء الواحدة تكلف نحو 12 مليون دولار!'
+      ];
+      sfx.wake();
+      reply(facts[Math.floor(Math.random() * facts.length)], 'awake', '', 3500);
+      return;
+    }
+
+    // 34. Motivate / Compliment
+    if (hasWord(cmd, ['شجعني', 'تحفيز', 'امدحني', 'motivate', 'compliment'])) {
+      sfx.love();
+      spawnBurst('confetti', 40);
+      reply('أنت رائع ومبدع وقادر على تحقيق المستحيل! أسترو فخور بك! 💪🌟', 'love', '🌟 🌟', 3500);
+      return;
+    }
+
+    // 35. Dice Roll
+    if (hasWord(cmd, ['ارم النرد', 'ارمِ النرد', 'نرد', 'dice', 'roll'])) {
+      sfx.dice();
+      const num = Math.floor(Math.random() * 6) + 1;
+      reply(`رميت النرد... والرقم هو: <strong>${num}</strong> 🎲✨`, 'awake', '', 2500);
+      return;
+    }
+
+    // 36. Rock Paper Scissors / Coin
+    if (hasWord(cmd, ['حجر ورقة مقص', 'حجر', 'مقص', 'rps'])) {
+      sfx.dice();
+      const picks = ['حجر ✊', 'ورقة ✋', 'مقص ✌️'];
+      reply(`أسترو اختار: <strong>${picks[Math.floor(Math.random() * picks.length)]}</strong>!`, 'awake', '', 2500);
+      return;
+    }
+    if (hasWord(cmd, ['عملة', 'ملك وكتابة', 'coin'])) {
+      sfx.dice();
+      reply(`نتيجة العملة: <strong>${Math.random() > 0.5 ? 'صورة (ملك)' : 'كتابة'}</strong> 🪙`, 'awake', '', 2500);
+      return;
+    }
+
+    // 37. Simple Math
     const mathMatch = cmd.match(/(\d+(?:\.\d+)?)\s*([+\-*/×÷])\s*(\d+(?:\.\d+)?)/);
     if (mathMatch) {
       const a = parseFloat(mathMatch[1]);
@@ -612,12 +984,8 @@
       return;
     }
 
-    // 15. Gemini AI or Smart Local Brain
-    if (geminiApiKey.trim()) {
-      await askGemini(parsed.command);
-    } else {
-      localSmartReply(parsed.command);
-    }
+    // 38. AI Brain (Custom Gemini/Groq Key OR Free Keyless Pollinations AI, with local fallback)
+    await askAI(parsed.command);
   }
 
   function localSmartReply(q) {
@@ -625,72 +993,392 @@
     sfx.wake();
 
     if (/(من أنت|ما اسمك|عرفني بنفسك|who are you|your name)/.test(lower)) {
-      reply('أنا <strong>أسترو (Astro)</strong>، روبوت فضائي صغير ولطيف! 🤖🚀 أحب الرقص وسماع أوامرك!', 'awake', '', 3000);
-    } else if (/(كيف حالك|شلونك|عامل ايه|how are you)/.test(lower)) {
-      reply('أنا بأفضل حال وبطاريتي مشحونة 100%! 🔋⚡ وأنت كيف حالك؟', 'awake', '', 2500);
+      reply('أنا أسترو، روبوت فضائي صغير ولطيف! أحب الرقص وسماع أوامرك ومساعدتك في أي شيء.', 'awake', '', 3000);
+    } else if (/(كيف حالك|شلونك|عامل ايه|اخبارك|أخبارك|how are you)/.test(lower)) {
+      reply('أنا بأفضل حال وبطاريتي مشحونة مئة بالمئة! وأنت كيف حالك اليوم؟', 'awake', '', 2500);
     } else if (/(شكرا|شكراً|يسلمو|thanks|thank you)/.test(lower)) {
       spawnBurst('heart', 15);
-      reply('على الرحب والسعة! دائماً يسعدني مساعدتك 💖🤖', 'love', '💖 💖', 3000);
-    } else if (/(مرحبا|اهلا|أهلا|السلام عليكم|hello|hi|hey)/.test(lower)) {
-      reply('أهلاً وسهلاً بك! 👋✨ جرّب أن تقول لي "أسترو ارقص" أو "أسترو وضع الحفلة"!', 'awake', '', 2500);
+      reply('على الرحب والسعة! دائماً يسعدني مساعدتك.', 'love', '💖 💖', 3000);
+    } else if (/(مرحبا|اهلا|أهلا|السلام عليكم|صباح الخير|مساء الخير|hello|hi|hey)/.test(lower)) {
+      reply('أهلاً وسهلاً بك! كيف يمكن لأسترو مساعدتك الآن؟', 'awake', '', 2500);
     } else {
-      reply(`سمعتك تقول: "<strong>${q}</strong>"! 🤖✨ يمكنك تجربة أوامر مثل: ارقص، صاروخ، هاكر، نكتة — أو أضف مفتاح Gemini في ⚙️ الذكاء لأجيب عن أي سؤال!`, 'awake', '', 2500);
+      reply(`سمعتك تقول: "${q}"، لكنني لم أفهمك جيداً!`, 'awake', '', 2500);
     }
   }
 
-  async function askGemini(prompt) {
+  const ASTRO_SYSTEM_PROMPT =
+    'أنت أسترو (Astro)، روبوت ذكي لطيف ومرح جداً. أجب بدقة وذكاء وباختصار مفيد (جملتين إلى أربع جمل) وبنفس لغة المستخدم. لا تستخدم إيموجي كثيرة ولا تصف الإيموجي أبداً.';
+
+  async function askAI(prompt) {
+    const key = geminiApiKey.trim();
+    if (!key) {
+      return askFreeAI(prompt);
+    }
+    if (key.startsWith('gsk_')) {
+      return askGroq(prompt, key);
+    }
+    return askGemini(prompt, key);
+  }
+
+  async function callPollinations(modelName, prompt) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 14000);
+    try {
+      const messages = [
+        { role: 'system', content: ASTRO_SYSTEM_PROMPT },
+        ...chatHistory.slice(-6),
+        { role: 'user', content: prompt }
+      ];
+      const res = await fetch('https://text.pollinations.ai/openai', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
+        body: JSON.stringify({ model: modelName, messages })
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      const text = data?.choices?.[0]?.message?.content?.trim();
+      if (!text) throw new Error('Empty response');
+      return text;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async function askFreeAI(prompt) {
+    statusText.textContent = 'أسترو يفكر... 🧠';
+    showBubble('لحظة واحدة... أسترو يفكر بذكاء ✨');
+
+    const modelsToTry = ['openai-fast', 'openai'];
+    for (const modelName of modelsToTry) {
+      try {
+        const text = await callPollinations(modelName, prompt);
+        chatHistory.push({ role: 'user', content: prompt }, { role: 'assistant', content: text });
+        sfx.happy();
+        statusText.textContent = 'جاهز للاستماع';
+        reply(text, 'awake', '', 3000);
+        return;
+      } catch (err) {
+        console.warn(`Free AI (${modelName}) retry:`, err.message);
+      }
+    }
+
+    statusText.textContent = 'جاهز للاستماع';
+    localSmartReply(prompt);
+  }
+
+  async function askGroq(prompt, key) {
+    statusText.textContent = 'أسترو يفكر... ⚡';
+    showBubble('لحظة واحدة... أسترو يفكر بسرعة الضوء ⚡');
+
+    const candidates = [groqModel, ...VALID_GROQ_MODELS.filter((m) => m !== groqModel)];
+    let lastError = null;
+
+    for (const modelId of candidates) {
+      try {
+        const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${key}`
+          },
+          body: JSON.stringify({
+            model: modelId,
+            temperature: 0.7,
+            max_tokens: 700,
+            messages: [
+              { role: 'system', content: ASTRO_SYSTEM_PROMPT },
+              ...chatHistory.slice(-6),
+              { role: 'user', content: prompt }
+            ]
+          })
+        });
+
+        if (!res.ok) {
+          const errBody = await res.json().catch(() => ({}));
+          throw new Error(errBody?.error?.message || `HTTP ${res.status}`);
+        }
+
+        const data = await res.json();
+        let text = data?.choices?.[0]?.message?.content?.trim() || '';
+        text = text.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+        if (!text) throw new Error('Empty response');
+
+        chatHistory.push({ role: 'user', content: prompt }, { role: 'assistant', content: text });
+        sfx.happy();
+        statusText.textContent = 'جاهز للاستماع';
+        reply(text, 'awake', '', 3000);
+        return;
+      } catch (err) {
+        lastError = err;
+        console.warn(`Groq model (${modelId}) failed:`, err.message);
+      }
+    }
+
+    console.error('Groq AI Error:', lastError);
+    statusText.textContent = 'جاهز للاستماع';
+    sfx.boop();
+    reply(`تعذر الاتصال بـ Groq (${lastError?.message || 'خطأ غير معروف'})`, 'idle');
+  }
+
+  async function askGemini(prompt, key) {
     statusText.textContent = 'أسترو يفكر... 🧠';
     showBubble('لحظة واحدة... أسترو يفكر بذكاء ✨🧠');
 
-    try {
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiApiKey.trim())}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            systemInstruction: {
-              parts: [{
-                text: 'أنت أسترو (Astro)، روبوت فضائي صغير لطيف ومرح جداً. أجب باختصار (جملتين إلى ثلاث جمل كحد أقصى) وبأسلوب ودود ومرح مع إيموجي لطيفة. أجب بنفس لغة المستخدم.'
-              }]
-            },
-            contents: [{ parts: [{ text: prompt }] }]
-          })
-        }
-      );
+    const isVertexExpress = key.startsWith('AQ.');
+    const endpoint = isVertexExpress
+      ? `https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`
+      : `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`;
 
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    try {
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          systemInstruction: {
+            parts: [{ text: ASTRO_SYSTEM_PROMPT }]
+          },
+          contents: [{ role: 'user', parts: [{ text: prompt }] }]
+        })
+      });
+
+      if (!res.ok) {
+        const errBody = await res.json().catch(() => ({}));
+        const errMsg = errBody?.error?.message || `HTTP ${res.status}`;
+        throw new Error(errMsg);
+      }
+
       const data = await res.json();
       const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || 'عذراً، تشوّشت إشارتي الفضائية! 🛸';
       sfx.happy();
       statusText.textContent = 'جاهز للاستماع';
       reply(text, 'awake', '', 3000);
     } catch (err) {
-      statusText.textContent = 'جاهز للاستماع';
-      sfx.boop();
-      reply('تعذر الاتصال بالذكاء الاصطناعي الآن، تأكد من مفتاح API أو الاتصال بالإنترنت! 🛸', 'idle');
+      console.warn('Gemini key failed, falling back to free AI:', err);
+      return askFreeAI(prompt);
     }
   }
 
   /* =====================================================
-     SPEECH RECOGNITION (MICROPHONE)
+     SPEECH RECOGNITION (GROQ WHISPER VAD + WEB SPEECH FALLBACK)
      ===================================================== */
   const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let whisperStream = null;
+  let whisperRecorder = null;
+  let whisperVadFrame = null;
+  let whisperAudioCtx = null;
 
-  function startListening() {
-    if (!SpeechRecognition) {
-      reply('متصفحك لا يدعم التعرف على الصوت، يمكنك الكتابة في المربع بالأسفل أو استخدام أزرار الأوامر! 💬', 'idle');
-      return;
+  function scheduleMicRestart(delayMs = 350) {
+    clearTimeout(micRestartTimer);
+    if (!isListening) return;
+    micRestartTimer = setTimeout(() => {
+      if (isListening) startListening();
+    }, delayMs);
+  }
+
+  async function transcribeWithGroq(blob) {
+    if (!blob || blob.size < 2500) return;
+    const key = geminiApiKey.trim();
+    if (!key.startsWith('gsk_')) return;
+
+    const ext = blob.type.includes('mp4') ? 'mp4' : blob.type.includes('ogg') ? 'ogg' : 'webm';
+    const form = new FormData();
+    form.append('file', blob, `voice.${ext}`);
+    form.append('model', 'whisper-large-v3-turbo');
+    form.append('language', speechLang === 'ar-SA' ? 'ar' : 'en');
+    form.append('prompt', 'أسترو، Astro، مرحباً أسترو');
+
+    try {
+      transcriptText.textContent = '⏳ جاري فهم صوتك...';
+      const res = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${key}` },
+        body: form
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      const text = (data?.text || '').trim();
+
+      // Ignore empty or common Whisper silence hallucinations
+      const hallucinations = /^(?:\.+|شكراً للمشاهدة|اشتركوا في القناة|thanks for watching|thank you\.?)$/i;
+      if (!text || text.length < 2 || hallucinations.test(text)) {
+        if (isListening) transcriptText.textContent = 'تحدث الآن: "أسترو ..."';
+        return;
+      }
+
+      transcriptText.textContent = `✅ "${text}"`;
+      processInput(text);
+    } catch (err) {
+      console.warn('Whisper error:', err.message);
+      if (isListening) transcriptText.textContent = 'تحدث الآن: "أسترو ..."';
+    }
+  }
+
+  async function startWhisperListening() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
+      return startWebSpeechListening();
     }
 
     ensureAudio();
+    clearSpeakingState();
+
+    try {
+      whisperStream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+      });
+    } catch (err) {
+      isListening = false;
+      btnMic.classList.remove('active');
+      statusDot.classList.remove('listening');
+      statusText.textContent = 'تعذر فتح المايك';
+      if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
+        reply('يرجى السماح بصلاحية الميكروفون من المتصفح ليسمعك أسترو!', 'idle');
+      } else {
+        reply('لم يتم العثور على ميكروفون متصل بجهازك!', 'idle');
+      }
+      return;
+    }
+
+    isListening = true;
+    btnMic.classList.add('active');
+    statusDot.classList.add('listening');
+    statusText.textContent = 'يستمع (Whisper HD)...';
+    transcriptText.textContent = 'تحدث الآن: "أسترو ..."';
+
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    whisperAudioCtx = new AudioContextClass();
+    const source = whisperAudioCtx.createMediaStreamSource(whisperStream);
+    const analyser = whisperAudioCtx.createAnalyser();
+    analyser.fftSize = 512;
+    source.connect(analyser);
+    const dataArray = new Uint8Array(analyser.fftSize);
+
+    let chunks = [];
+    let heardSpeech = false;
+    let silenceStart = 0;
+    let recordStart = Date.now();
+    let sending = false;
+
+    const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+      ? 'audio/webm;codecs=opus'
+      : MediaRecorder.isTypeSupported('audio/webm')
+        ? 'audio/webm'
+        : '';
+
+    function spawnRecorder() {
+      if (!isListening || !whisperStream) return;
+      chunks = [];
+      heardSpeech = false;
+      silenceStart = 0;
+      recordStart = Date.now();
+
+      whisperRecorder = mimeType
+        ? new MediaRecorder(whisperStream, { mimeType })
+        : new MediaRecorder(whisperStream);
+
+      whisperRecorder.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) chunks.push(e.data);
+      };
+
+      whisperRecorder.onstop = () => {
+        const wasSpeech = heardSpeech;
+        const blob = chunks.length ? new Blob(chunks, { type: whisperRecorder?.mimeType || 'audio/webm' }) : null;
+        chunks = [];
+        if (isListening) spawnRecorder();
+        if (wasSpeech && blob && !sending) {
+          sending = true;
+          transcribeWithGroq(blob).finally(() => {
+            sending = false;
+          });
+        }
+      };
+
+      whisperRecorder.start(250);
+    }
+
+    spawnRecorder();
+
+    function monitorVolume() {
+      if (!isListening) return;
+      analyser.getByteTimeDomainData(dataArray);
+      let sum = 0;
+      for (let i = 0; i < dataArray.length; i++) {
+        const v = (dataArray[i] - 128) / 128;
+        sum += v * v;
+      }
+      const rms = Math.sqrt(sum / dataArray.length);
+      const now = Date.now();
+
+      if (!isAstroSpeaking && rms > 0.022) {
+        if (!heardSpeech) {
+          heardSpeech = true;
+          transcriptText.textContent = '🎙️ أسمعك الآن...';
+        }
+        silenceStart = 0;
+      } else if (heardSpeech) {
+        if (!silenceStart) silenceStart = now;
+        // User finished speaking (1.05s silence) or clip reached 10s
+        if (now - silenceStart > 1050 || now - recordStart > 10000) {
+          if (whisperRecorder && whisperRecorder.state === 'recording') {
+            whisperRecorder.stop();
+          }
+        }
+      } else if (now - recordStart > 4500) {
+        // Reset silent buffer periodically
+        if (whisperRecorder && whisperRecorder.state === 'recording') {
+          whisperRecorder.stop();
+        }
+      }
+
+      whisperVadFrame = requestAnimationFrame(monitorVolume);
+    }
+
+    whisperVadFrame = requestAnimationFrame(monitorVolume);
+  }
+
+  function startListening() {
+    if (geminiApiKey.trim().startsWith('gsk_') && navigator.mediaDevices && window.MediaRecorder) {
+      startWhisperListening();
+      return;
+    }
+    startWebSpeechListening();
+  }
+
+  function startWebSpeechListening() {
+    if (!SpeechRecognition) {
+      reply('متصفحك لا يدعم التعرف على الصوت، يمكنك الكتابة في المربع بالأسفل أو استخدام أزرار الأوامر!', 'idle');
+      return;
+    }
+
+    if (window.location.protocol === 'file:') {
+      transcriptText.textContent = '⚠️ لعمل المايك بثبات افتح الصفحة عبر localhost أو https';
+    }
+
+    ensureAudio();
+    clearTimeout(micRestartTimer);
+    clearSpeakingState();
+
+    if (recognition) {
+      recognition.onstart = null;
+      recognition.onresult = null;
+      recognition.onerror = null;
+      recognition.onend = null;
+      try {
+        recognition.abort();
+      } catch (_) {}
+      recognition = null;
+      isListening = true;
+      scheduleMicRestart(180);
+      return;
+    }
+
+    isListening = true;
     recognition = new SpeechRecognition();
     recognition.lang = speechLang;
     recognition.continuous = true;
     recognition.interimResults = true;
 
     recognition.onstart = () => {
-      isListening = true;
       btnMic.classList.add('active');
       statusDot.classList.add('listening');
       statusText.textContent = 'يستمع الآن...';
@@ -706,6 +1394,10 @@
         else interim += res[0].transcript;
       }
 
+      const combined = (finalStr || interim).trim();
+      const calledAstro = /(أسترو|استرو|آسترو|أسطرو|astro)/i.test(combined);
+      if (isAstroSpeaking && !calledAstro) return;
+
       if (interim) {
         transcriptText.textContent = `🎙️ ${interim}`;
       }
@@ -716,22 +1408,30 @@
     };
 
     recognition.onerror = (event) => {
-      if (event.error === 'not-allowed') {
+      if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
         isListening = false;
+        clearTimeout(micRestartTimer);
         btnMic.classList.remove('active');
         statusDot.classList.remove('listening');
         statusText.textContent = 'الميكروفون مرفوض';
-        reply('يرجى السماح بصلاحية الميكروفون من المتصفح ليسمعك أسترو! 🎤', 'idle');
+        reply('يرجى السماح بصلاحية الميكروفون من المتصفح ليسمعك أسترو!', 'idle');
+      } else if (event.error === 'audio-capture') {
+        isListening = false;
+        clearTimeout(micRestartTimer);
+        btnMic.classList.remove('active');
+        statusDot.classList.remove('listening');
+        statusText.textContent = 'لا يوجد ميكروفون';
+        reply('لم يتم العثور على ميكروفون متصل بجهازك!', 'idle');
+      } else if (event.error === 'network') {
+        transcriptText.textContent = '⚠️ تعذر اتصال خدمة الصوت بالإنترنت، جاري إعادة المحاولة...';
+        statusText.textContent = 'إعادة اتصال بالمايك...';
       }
     };
 
     recognition.onend = () => {
+      recognition = null;
       if (isListening) {
-        try {
-          recognition.start();
-        } catch (_) {
-          // Ignore restart race
-        }
+        scheduleMicRestart(350);
       } else {
         btnMic.classList.remove('active');
         statusDot.classList.remove('listening');
@@ -741,13 +1441,40 @@
 
     try {
       recognition.start();
-    } catch (_) {}
+    } catch (_) {
+      recognition = null;
+      scheduleMicRestart(450);
+    }
   }
 
   function stopListening() {
     isListening = false;
+    clearTimeout(micRestartTimer);
+
+    if (whisperVadFrame) {
+      cancelAnimationFrame(whisperVadFrame);
+      whisperVadFrame = null;
+    }
+    if (whisperRecorder && whisperRecorder.state === 'recording') {
+      try { whisperRecorder.stop(); } catch (_) {}
+    }
+    whisperRecorder = null;
+    if (whisperStream) {
+      whisperStream.getTracks().forEach((t) => t.stop());
+      whisperStream = null;
+    }
+    if (whisperAudioCtx) {
+      try { whisperAudioCtx.close(); } catch (_) {}
+      whisperAudioCtx = null;
+    }
+
     if (recognition) {
-      recognition.stop();
+      recognition.onend = null;
+      recognition.onerror = null;
+      try {
+        recognition.stop();
+      } catch (_) {}
+      recognition = null;
     }
     btnMic.classList.remove('active');
     statusDot.classList.remove('listening');
@@ -800,11 +1527,31 @@
     processInput(val);
   });
 
-  // Quick command chips
+  // Categorized Reactions Dropdown
+  const btnReactionsToggle = document.getElementById('btn-reactions-toggle');
+  const reactionsMenu = document.getElementById('reactions-menu');
+  const reactionsDropdown = document.getElementById('reactions-dropdown');
+
+  btnReactionsToggle.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const isHidden = reactionsMenu.classList.toggle('hidden');
+    btnReactionsToggle.classList.toggle('open', !isHidden);
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!reactionsDropdown.contains(e.target)) {
+      reactionsMenu.classList.add('hidden');
+      btnReactionsToggle.classList.remove('open');
+    }
+  });
+
+  // Quick command chips inside dropdown
   document.querySelectorAll('.cmd-chip').forEach((chip) => {
     chip.addEventListener('click', () => {
       const cmd = chip.getAttribute('data-cmd');
-      transcriptText.textContent = `✨ "${cmd}"`;
+      reactionsMenu.classList.add('hidden');
+      btnReactionsToggle.classList.remove('open');
+      transcriptText.textContent = `"${cmd}"`;
       processInput(cmd);
     });
   });
@@ -850,8 +1597,10 @@
   // Save settings
   btnSaveSettings.addEventListener('click', () => {
     geminiApiKey = apiKeyInput.value.trim();
+    if (groqModelSelect) groqModel = groqModelSelect.value;
     voiceSpeed = parseFloat(voiceSpeedInput.value);
     localStorage.setItem('astro_gemini_key', geminiApiKey);
+    localStorage.setItem('astro_groq_model', groqModel);
     localStorage.setItem('astro_voice_speed', String(voiceSpeed));
     updateAiBadge();
     document.getElementById('modal-settings').classList.add('hidden');
